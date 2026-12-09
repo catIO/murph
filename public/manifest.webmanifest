@@ -1,7 +1,7 @@
 {
   "name": "Murph Timer",
   "short_name": "Murph",
-  "description": "Simple Material Design Murph workout tracker with automatic set timers and run stopwatch.",
+  "description": "Do or do not. There is no try.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
