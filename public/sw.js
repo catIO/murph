@@ -1,8 +1,9 @@
-const CACHE_NAME = 'murph-pwa-v4';
+const CACHE_NAME = 'murph-pwa-v6';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/manifest.webmanifest',
+  '/favicon.svg',
   '/icon.svg',
   '/icon-192.png',
   '/icon-512.png'

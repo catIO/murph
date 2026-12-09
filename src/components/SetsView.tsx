@@ -6,6 +6,7 @@ interface SetsViewProps {
   settings: WorkoutSettings;
   currentRound: number;
   setRemainingMs: number;
+  workoutElapsedMs: number;
   paused: boolean;
   resetsCount: number;
   onResetSet: () => void;
@@ -18,6 +19,7 @@ export function SetsView({
   settings,
   currentRound,
   setRemainingMs,
+  workoutElapsedMs,
   paused,
   resetsCount,
   onResetSet,
@@ -73,7 +75,10 @@ export function SetsView({
 
       <div className="next-up-banner">
         <span>Up next: <strong>{nextLabel}</strong></span>
-        {resetsCount > 0 && <span>Resets: {resetsCount}</span>}
+        <span>
+          Total: <strong>{formatDuration(workoutElapsedMs, 'stopwatch')}</strong>
+          {resetsCount > 0 ? ` • Resets: ${resetsCount}` : ''}
+        </span>
       </div>
 
       <div className="action-stack">

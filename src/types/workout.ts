@@ -34,7 +34,7 @@ export function getRepsPerRound(exercise: ExerciseType, totalRounds: number): nu
 }
 
 export const DEFAULT_SETTINGS: WorkoutSettings = {
-  setSeconds: 120,
+  setSeconds: 100,
   totalRounds: 20,
   soundEnabled: true,
 };

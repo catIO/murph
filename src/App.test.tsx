@@ -29,7 +29,7 @@ describe('Murph PWA App', () => {
     expect(within(run1Section).getByRole('button', { name: /start run/i })).toBeInTheDocument();
     expect(within(setsSection).getByRole('button', { name: /start workout/i })).toBeInTheDocument();
     expect(within(run2Section).getByRole('button', { name: /start run/i })).toBeInTheDocument();
-    expect(within(setsSection).getByText(/20 rounds • 02:00 \/ set/i)).toBeInTheDocument();
+    expect(within(setsSection).getByText(/20 rounds • 01:40 \/ set/i)).toBeInTheDocument();
 
     // Open Settings -> single Time per Set setting & Rounds
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -75,7 +75,8 @@ describe('Murph PWA App', () => {
     expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('00:18');
     fireEvent.click(screen.getByRole('button', { name: /reset set/i }));
     expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('00:30');
-    expect(screen.getByText('Resets: 1')).toBeInTheDocument();
+    expect(screen.getByText(/Resets: 1/)).toBeInTheDocument();
+    expect(screen.getByText(/Total:/)).toBeInTheDocument();
 
     // Complete Set 1 (30s) -> chime plays & advances to Set 2 of 2
     act(() => {

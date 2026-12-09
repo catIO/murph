@@ -11,7 +11,7 @@ import {
   unlockAudio,
 } from '../utils/sound';
 
-const SETTINGS_STORAGE_KEY = 'murph_timer_settings_v2';
+const SETTINGS_STORAGE_KEY = 'murph_timer_settings_v3';
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
@@ -56,6 +56,7 @@ export function useMurphWorkout() {
   const [setRemainingMs, setSetRemainingMs] = useState(
     DEFAULT_SETTINGS.setSeconds * 1000
   );
+  const [setsElapsedMs, setSetsElapsedMs] = useState(0);
   const [setsPaused, setSetsPaused] = useState(false);
   const [resetsCount, setResetsCount] = useState(0);
 
@@ -136,6 +137,7 @@ export function useMurphWorkout() {
     setCurrentRound(1);
     setResetsCount(0);
     setSetRemainingMs(durationMs);
+    setSetsElapsedMs(0);
     setSetsPaused(false);
     setsStartTimeRef.current = now;
     setEndTimeRef.current = now + durationMs;
@@ -263,6 +265,9 @@ export function useMurphWorkout() {
     const tick = () => {
       if (setEndTimeRef.current === null) return;
       const now = Date.now();
+      if (setsStartTimeRef.current !== null) {
+        setSetsElapsedMs(now - setsStartTimeRef.current);
+      }
       const remaining = setEndTimeRef.current - now;
       if (remaining <= 0) {
         advanceToNextSet(now, true);
@@ -275,6 +280,9 @@ export function useMurphWorkout() {
     return () => window.clearInterval(id);
   }, [setsActive, setsPaused, advanceToNextSet]);
 
+  const workoutElapsedMs =
+    (run1.status === 'done' ? run1.elapsedMs : 0) + setsElapsedMs;
+
   return {
     settings,
     updateSettings,
@@ -284,6 +292,7 @@ export function useMurphWorkout() {
     setsResult,
     currentRound,
     setRemainingMs,
+    workoutElapsedMs,
     setsPaused,
     resetsCount,
     startRun,

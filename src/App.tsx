@@ -104,6 +104,7 @@ export function App() {
             settings={workout.settings}
             currentRound={workout.currentRound}
             setRemainingMs={workout.setRemainingMs}
+            workoutElapsedMs={workout.workoutElapsedMs}
             paused={workout.setsPaused}
             resetsCount={workout.resetsCount}
             onResetSet={workout.resetSet}
