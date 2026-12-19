@@ -1,14 +1,18 @@
 import { getRepsPerRound, type WorkoutSettings } from '../types/workout';
 import { formatDuration } from '../utils/formatTime';
-import { PauseIcon, PlayIcon, ResetIcon, SkipIcon } from './Icons';
+import { ArrowBackIcon, PauseIcon, PlayIcon, ResetIcon, SkipIcon } from './Icons';
 
 interface SetsViewProps {
+  started: boolean;
+  showBack?: boolean;
   settings: WorkoutSettings;
   currentRound: number;
   setRemainingMs: number;
   workoutElapsedMs: number;
   paused: boolean;
   resetsCount: number;
+  onStartWorkout: () => void;
+  onBack: () => void;
   onResetSet: () => void;
   onTogglePause: () => void;
   onSkipSet: () => void;
@@ -16,12 +20,16 @@ interface SetsViewProps {
 }
 
 export function SetsView({
+  started,
+  showBack = false,
   settings,
   currentRound,
   setRemainingMs,
   workoutElapsedMs,
   paused,
   resetsCount,
+  onStartWorkout,
+  onBack,
   onResetSet,
   onTogglePause,
   onSkipSet,
@@ -42,6 +50,19 @@ export function SetsView({
 
   return (
     <>
+      {!started && showBack && (
+        <div className="settings-nav-row">
+          <button
+            type="button"
+            className="m3-btn m3-btn-text"
+            onClick={onBack}
+          >
+            <ArrowBackIcon size={20} />
+            Back
+          </button>
+        </div>
+      )}
+
       <section className="m3-card-elevated timer-hero" aria-live="polite">
         <span className="phase-chip">
           Set {currentRound} of {settings.totalRounds}
@@ -51,7 +72,11 @@ export function SetsView({
           {pullupReps} Pull-ups • {pushupReps} Push-ups • {squatReps} Squats
         </h2>
         <p className="exercise-reps-label">
-          {paused ? 'Paused' : 'Complete set before timer ends'}
+          {!started
+            ? 'Ready to start'
+            : paused
+              ? 'Paused'
+              : 'Complete set before timer ends'}
         </p>
 
         <div className="timer-digits" aria-label="Set time remaining">
@@ -82,42 +107,55 @@ export function SetsView({
       </div>
 
       <div className="action-stack">
-        <button
-          type="button"
-          className="m3-btn m3-btn-tonal m3-btn-lg"
-          onClick={onResetSet}
-        >
-          <ResetIcon />
-          Reset Set
-        </button>
-
-        <div className="action-row">
+        {!started ? (
           <button
             type="button"
-            className="m3-btn m3-btn-outlined"
-            onClick={onTogglePause}
+            className="m3-btn m3-btn-filled m3-btn-lg"
+            onClick={onStartWorkout}
           >
-            {paused ? <PlayIcon /> : <PauseIcon />}
-            {paused ? 'Resume' : 'Pause'}
+            <PlayIcon />
+            Start Workout
           </button>
+        ) : (
+          <>
+            <button
+              type="button"
+              className="m3-btn m3-btn-tonal m3-btn-lg"
+              onClick={onResetSet}
+            >
+              <ResetIcon />
+              Reset Set
+            </button>
 
-          <button
-            type="button"
-            className="m3-btn m3-btn-outlined"
-            onClick={onSkipSet}
-          >
-            <SkipIcon />
-            Next Set
-          </button>
-        </div>
+            <div className="action-row">
+              <button
+                type="button"
+                className="m3-btn m3-btn-outlined"
+                onClick={onTogglePause}
+              >
+                {paused ? <PlayIcon /> : <PauseIcon />}
+                {paused ? 'Resume' : 'Pause'}
+              </button>
 
-        <button
-          type="button"
-          className="m3-btn m3-btn-danger-text"
-          onClick={onCancel}
-        >
-          Cancel Sets
-        </button>
+              <button
+                type="button"
+                className="m3-btn m3-btn-outlined"
+                onClick={onSkipSet}
+              >
+                <SkipIcon />
+                Next Set
+              </button>
+            </div>
+
+            <button
+              type="button"
+              className="m3-btn m3-btn-danger-text"
+              onClick={onCancel}
+            >
+              Cancel Sets
+            </button>
+          </>
+        )}
       </div>
     </>
   );

@@ -6,9 +6,12 @@ import * as soundModule from './utils/sound';
 describe('Murph PWA App', () => {
   beforeEach(() => {
     localStorage.clear();
+    window.history.pushState(null, '', '/');
     vi.useFakeTimers();
     vi.setSystemTime(new Date('2026-12-09T12:00:00Z'));
     vi.spyOn(soundModule, 'unlockAudio').mockImplementation(() => {});
+    vi.spyOn(soundModule, 'setSoundVolume').mockImplementation(() => {});
+    vi.spyOn(soundModule, 'playCountdownClickSound').mockImplementation(() => {});
     vi.spyOn(soundModule, 'playSetCompleteSound').mockImplementation(() => {});
     vi.spyOn(soundModule, 'playWorkoutCompleteSound').mockImplementation(() => {});
   });
@@ -102,5 +105,118 @@ describe('Murph PWA App', () => {
     fireEvent.click(within(r2).getByRole('button', { name: /end run/i }));
 
     expect(screen.getByText(/Murph Complete • Total Time/i)).toBeInTheDocument();
+  });
+
+  it('opens the workout screen without starting when clicking the workout module', () => {
+    render(<App />);
+
+    const setsSection = screen.getByRole('region', { name: /exercise sets/i });
+    fireEvent.click(setsSection);
+
+    expect(window.location.pathname).toBe('/workout');
+    expect(screen.getByText('Set 1 of 20')).toBeInTheDocument();
+    expect(screen.getByText('Ready to start')).toBeInTheDocument();
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:40');
+
+    // Timer does not count down until Start Workout is clicked
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:40');
+
+    // Back returns to '/' when opened from home
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByRole('region', { name: /run 1/i })).toBeInTheDocument();
+  });
+
+  it('navigates directly to the workout screen via /workout route and logo returns home', () => {
+    window.history.pushState(null, '', '/workout');
+    render(<App />);
+
+    expect(screen.queryByRole('region', { name: /run 1/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Back' })).not.toBeInTheDocument();
+    expect(screen.getByText('Set 1 of 20')).toBeInTheDocument();
+    expect(screen.getByText('Ready to start')).toBeInTheDocument();
+
+    // Starting workout from /workout begins the countdown
+    fireEvent.click(screen.getByRole('button', { name: /start workout/i }));
+    expect(screen.getByText('Complete set before timer ends')).toBeInTheDocument();
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:35');
+
+    // Clicking the Murph logo returns home without resetting workout total
+    fireEvent.click(screen.getByRole('button', { name: 'Go to home' }));
+    expect(window.location.pathname).toBe('/');
+    expect(screen.getByRole('region', { name: /run 1/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /resume workout/i })).toBeInTheDocument();
+
+    // Returning to workout preserves elapsed total and timer state
+    fireEvent.click(screen.getByRole('region', { name: /exercise sets/i }));
+    expect(window.location.pathname).toBe('/workout');
+    expect(screen.getByText(/Total:/)).toBeInTheDocument();
+    expect(screen.getByText('00:05')).toBeInTheDocument();
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:35');
+  });
+
+  it('plays countdown click sounds during the last 5 seconds of a set when sound is enabled', () => {
+    localStorage.setItem(
+      'murph_timer_settings_v3',
+      JSON.stringify({ setSeconds: 10, totalRounds: 2, soundEnabled: true })
+    );
+    window.history.pushState(null, '', '/workout');
+    render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /start workout/i }));
+
+    // First 4 seconds (10 -> 6s remaining): no countdown clicks
+    act(() => {
+      vi.advanceTimersByTime(4000);
+    });
+    expect(soundModule.playCountdownClickSound).not.toHaveBeenCalled();
+
+    // Advance 5 more seconds (5, 4, 3, 2, 1s remaining): 5 clicks
+    act(() => {
+      vi.advanceTimersByTime(5000);
+    });
+    expect(soundModule.playCountdownClickSound).toHaveBeenCalledTimes(5);
+
+    // Final 1 second completes the set (plays set complete chime, no extra click)
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(soundModule.playCountdownClickSound).toHaveBeenCalledTimes(5);
+    expect(soundModule.playSetCompleteSound).toHaveBeenCalledTimes(1);
+  });
+
+  it('adjusts and persists sound volume from the toolbar volume button and shows total workout time in settings', () => {
+    render(<App />);
+
+    // Open Settings -> shows Total Workout Time (20 rounds * 100s = 33:20) and no volume slider
+    fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+    expect(screen.getByLabelText('Total workout time')).toHaveTextContent('33:20');
+    expect(screen.getByText('20 rounds × 01:40')).toBeInTheDocument();
+    expect(screen.queryByLabelText('Sound volume')).not.toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText('Set seconds'), { target: { value: '30' } });
+    fireEvent.change(screen.getByLabelText('Total rounds'), { target: { value: '4' } });
+    expect(screen.getByLabelText('Total workout time')).toHaveTextContent('02:00');
+    expect(screen.getByText('4 rounds × 00:30')).toBeInTheDocument();
+
+    // Open volume controls from toolbar
+    fireEvent.click(screen.getByRole('button', { name: 'Volume controls' }));
+    const volumeSlider = screen.getByLabelText('Sound volume');
+    expect(volumeSlider).toHaveValue('80');
+    expect(screen.getByText('80%')).toBeInTheDocument();
+
+    fireEvent.change(volumeSlider, { target: { value: '100' } });
+    expect(screen.getByText('100%')).toBeInTheDocument();
+    expect(soundModule.setSoundVolume).toHaveBeenLastCalledWith(100);
+
+    const saved = JSON.parse(localStorage.getItem('murph_timer_settings_v3') || '{}');
+    expect(saved.soundVolume).toBe(100);
   });
 });

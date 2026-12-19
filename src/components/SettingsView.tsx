@@ -100,6 +100,7 @@ export function SettingsView({
   const pullupReps = getRepsPerRound('pullup', settings.totalRounds);
   const pushupReps = getRepsPerRound('pushup', settings.totalRounds);
   const squatReps = getRepsPerRound('squat', settings.totalRounds);
+  const totalWorkoutMs = settings.totalRounds * settings.setSeconds * 1000;
 
   const handleTestSound = () => {
     unlockAudio();
@@ -164,6 +165,19 @@ export function SettingsView({
               increaseLabel="Increase rounds"
               onChange={(next) => onUpdateSettings({ totalRounds: next })}
             />
+          </div>
+
+          <div className="setting-row">
+            <div className="setting-label-group">
+              <span className="setting-name">Total Workout Time</span>
+              <span className="setting-hint">
+                {settings.totalRounds} rounds ×{' '}
+                {formatDuration(settings.setSeconds * 1000, 'stopwatch')}
+              </span>
+            </div>
+            <div className="segment-time" aria-label="Total workout time">
+              {formatDuration(totalWorkoutMs, 'stopwatch')}
+            </div>
           </div>
         </div>
       </section>

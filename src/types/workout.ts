@@ -17,6 +17,7 @@ export interface WorkoutSettings {
   setSeconds: number;
   totalRounds: number;
   soundEnabled: boolean;
+  soundVolume: number;
 }
 
 export const TOTAL_MURPH_REPS: Record<ExerciseType, number> = {
@@ -37,4 +38,5 @@ export const DEFAULT_SETTINGS: WorkoutSettings = {
   setSeconds: 100,
   totalRounds: 20,
   soundEnabled: true,
+  soundVolume: 80,
 };

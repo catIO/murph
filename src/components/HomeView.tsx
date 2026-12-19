@@ -11,10 +11,12 @@ interface HomeViewProps {
   settings: WorkoutSettings;
   run1: RunSegmentState;
   run2: RunSegmentState;
+  setsActive: boolean;
   setsResult: SetsSegmentState;
   onStartRun: (which: 1 | 2) => void;
   onEndRun: (which: 1 | 2) => void;
   onResetRun: (which: 1 | 2) => void;
+  onOpenWorkout: () => void;
   onStartWorkout: () => void;
   onResetAll: () => void;
 }
@@ -96,10 +98,12 @@ export function HomeView({
   settings,
   run1,
   run2,
+  setsActive,
   setsResult,
   onStartRun,
   onEndRun,
   onResetRun,
+  onOpenWorkout,
   onStartWorkout,
   onResetAll,
 }: HomeViewProps) {
@@ -109,6 +113,7 @@ export function HomeView({
 
   const anyProgress =
     run1.status !== 'idle' ||
+    setsActive ||
     setsResult.status !== 'idle' ||
     run2.status !== 'idle';
 
@@ -133,7 +138,11 @@ export function HomeView({
         onReset={() => onResetRun(1)}
       />
 
-      <section className="m3-card-elevated" aria-label="Exercise Sets">
+      <section
+        className="m3-card-elevated m3-card-clickable"
+        aria-label="Exercise Sets"
+        onClick={onOpenWorkout}
+      >
         <div className="segment-header">
           <div>
             <h2 className="section-title">Exercise Sets</h2>
@@ -159,10 +168,17 @@ export function HomeView({
           <button
             type="button"
             className="m3-btn m3-btn-filled m3-btn-lg"
-            onClick={onStartWorkout}
+            onClick={(e) => {
+              e.stopPropagation();
+              onStartWorkout();
+            }}
           >
             <PlayIcon />
-            {setsResult.status === 'done' ? 'Restart Workout' : 'Start Workout'}
+            {setsActive
+              ? 'Resume Workout'
+              : setsResult.status === 'done'
+                ? 'Restart Workout'
+                : 'Start Workout'}
           </button>
 
           {setsResult.status === 'done' && (

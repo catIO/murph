@@ -6,8 +6,10 @@ import {
   type WorkoutSettings,
 } from '../types/workout';
 import {
+  playCountdownClickSound,
   playSetCompleteSound,
   playWorkoutCompleteSound,
+  setSoundVolume,
   unlockAudio,
 } from '../utils/sound';
 
@@ -30,6 +32,7 @@ function loadSettings(): WorkoutSettings {
         typeof parsed.soundEnabled === 'boolean'
           ? parsed.soundEnabled
           : DEFAULT_SETTINGS.soundEnabled,
+      soundVolume: clampInt(parsed.soundVolume, 0, 100, DEFAULT_SETTINGS.soundVolume),
     };
   } catch {
     return DEFAULT_SETTINGS;
@@ -62,6 +65,7 @@ export function useMurphWorkout() {
 
   const setEndTimeRef = useRef<number | null>(null);
   const setsStartTimeRef = useRef<number | null>(null);
+  const lastCountdownSecondRef = useRef<number | null>(null);
   const currentRoundRef = useRef(currentRound);
   const settingsRef = useRef(settings);
   const resetsCountRef = useRef(resetsCount);
@@ -73,6 +77,7 @@ export function useMurphWorkout() {
   }, [currentRound, settings, resetsCount]);
 
   useEffect(() => {
+    setSoundVolume(settings.soundVolume);
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
     } catch {
@@ -85,6 +90,7 @@ export function useMurphWorkout() {
       setSeconds: clampInt(patch.setSeconds ?? prev.setSeconds, 5, 1800, prev.setSeconds),
       totalRounds: clampInt(patch.totalRounds ?? prev.totalRounds, 1, 100, prev.totalRounds),
       soundEnabled: patch.soundEnabled ?? prev.soundEnabled,
+      soundVolume: clampInt(patch.soundVolume ?? prev.soundVolume, 0, 100, prev.soundVolume),
     }));
   }, []);
 
@@ -139,6 +145,7 @@ export function useMurphWorkout() {
     setSetRemainingMs(durationMs);
     setSetsElapsedMs(0);
     setSetsPaused(false);
+    lastCountdownSecondRef.current = null;
     setsStartTimeRef.current = now;
     setEndTimeRef.current = now + durationMs;
     setSetsActive(true);
@@ -146,6 +153,7 @@ export function useMurphWorkout() {
 
   const advanceToNextSet = useCallback((now: number, fromTimerCompletion: boolean) => {
     const activeSettings = settingsRef.current;
+    lastCountdownSecondRef.current = null;
 
     if (currentRoundRef.current >= activeSettings.totalRounds) {
       if (activeSettings.soundEnabled) {
@@ -178,6 +186,7 @@ export function useMurphWorkout() {
 
   const resetSet = useCallback(() => {
     unlockAudio();
+    lastCountdownSecondRef.current = null;
     const fullDuration = settingsRef.current.setSeconds * 1000;
     setSetRemainingMs(fullDuration);
     setResetsCount((c) => {
@@ -218,6 +227,7 @@ export function useMurphWorkout() {
 
   const cancelSets = useCallback(() => {
     setEndTimeRef.current = null;
+    lastCountdownSecondRef.current = null;
     setSetsPaused(false);
     setSetsActive(false);
   }, []);
@@ -226,6 +236,7 @@ export function useMurphWorkout() {
     run1StartRef.current = null;
     run2StartRef.current = null;
     setEndTimeRef.current = null;
+    lastCountdownSecondRef.current = null;
     setSetsPaused(false);
     setSetsActive(false);
     setRun1({ status: 'idle', elapsedMs: 0 });
@@ -272,6 +283,13 @@ export function useMurphWorkout() {
       if (remaining <= 0) {
         advanceToNextSet(now, true);
       } else {
+        const remainingSec = Math.ceil(remaining / 1000);
+        if (remainingSec <= 5 && remainingSec !== lastCountdownSecondRef.current) {
+          lastCountdownSecondRef.current = remainingSec;
+          if (settingsRef.current.soundEnabled) {
+            playCountdownClickSound();
+          }
+        }
         setSetRemainingMs(remaining);
       }
     };

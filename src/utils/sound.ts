@@ -1,4 +1,13 @@
 let audioContext: AudioContext | null = null;
+let masterVolumePercent = 80;
+
+/**
+ * Sets master sound volume percentage (0-100).
+ */
+export function setSoundVolume(volumePercent: number): void {
+  if (!Number.isFinite(volumePercent)) return;
+  masterVolumePercent = Math.min(100, Math.max(0, volumePercent));
+}
 
 function getAudioContext(): AudioContext | null {
   if (typeof window === 'undefined') return null;
@@ -31,6 +40,9 @@ function playTone(
   gainPeak = 0.28,
   type: OscillatorType = 'sine'
 ): void {
+  const scaledGain = Math.min(0.95, gainPeak * (masterVolumePercent / 100) * 3);
+  if (scaledGain <= 0.0001) return;
+
   const now = ctx.currentTime + startOffsetSec;
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -39,7 +51,7 @@ function playTone(
   osc.frequency.setValueAtTime(frequency, now);
 
   gain.gain.setValueAtTime(0.0001, now);
-  gain.gain.exponentialRampToValueAtTime(gainPeak, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(scaledGain, now + Math.min(0.015, durationSec * 0.25));
   gain.gain.exponentialRampToValueAtTime(0.0001, now + durationSec);
 
   osc.connect(gain);
@@ -50,7 +62,20 @@ function playTone(
 }
 
 /**
- * Plays a clear two-tone chime when an exercise set completes.
+ * Plays a crisp countdown click for the final seconds of a set.
+ */
+export function playCountdownClickSound(): void {
+  const ctx = getAudioContext();
+  if (!ctx) return;
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
+
+  playTone(ctx, 1200, 0, 0.045, 0.16, 'triangle');
+}
+
+/**
+ * Plays a prominent two-step harmonic chime when an exercise set completes.
  */
 export function playSetCompleteSound(): void {
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -67,12 +92,14 @@ export function playSetCompleteSound(): void {
     void ctx.resume().catch(() => {});
   }
 
-  playTone(ctx, 880, 0, 0.16, 0.3, 'triangle');
-  playTone(ctx, 1174.66, 0.14, 0.24, 0.32, 'sine');
+  playTone(ctx, 587.33, 0, 0.22, 0.42, 'triangle');
+  playTone(ctx, 1174.66, 0, 0.22, 0.35, 'sine');
+  playTone(ctx, 880, 0.16, 0.45, 0.48, 'triangle');
+  playTone(ctx, 1760, 0.16, 0.45, 0.38, 'sine');
 }
 
 /**
- * Plays a 3-note ascending chime when all sets or the full workout completes.
+ * Plays an unmistakable ascending fanfare chord when all sets or the full workout completes.
  */
 export function playWorkoutCompleteSound(): void {
   if (typeof navigator !== 'undefined' && 'vibrate' in navigator) {
@@ -89,7 +116,10 @@ export function playWorkoutCompleteSound(): void {
     void ctx.resume().catch(() => {});
   }
 
-  playTone(ctx, 659.25, 0, 0.16, 0.28, 'triangle');
-  playTone(ctx, 880, 0.15, 0.16, 0.3, 'triangle');
-  playTone(ctx, 1318.51, 0.3, 0.35, 0.32, 'sine');
+  playTone(ctx, 523.25, 0, 0.18, 0.42, 'triangle');
+  playTone(ctx, 659.25, 0.14, 0.18, 0.42, 'triangle');
+  playTone(ctx, 783.99, 0.28, 0.18, 0.45, 'triangle');
+  playTone(ctx, 523.25, 0.42, 0.65, 0.35, 'sine');
+  playTone(ctx, 1046.5, 0.42, 0.65, 0.5, 'triangle');
+  playTone(ctx, 1567.98, 0.42, 0.65, 0.38, 'sine');
 }
