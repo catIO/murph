@@ -219,4 +219,24 @@ describe('Murph PWA App', () => {
     const saved = JSON.parse(localStorage.getItem('murph_timer_settings_v3') || '{}');
     expect(saved.soundVolume).toBe(100);
   });
+
+  it('persists the current set locally across reloads', () => {
+    window.history.pushState(null, '', '/workout');
+    const { unmount } = render(<App />);
+
+    fireEvent.click(screen.getByRole('button', { name: /start workout/i }));
+    act(() => {
+      vi.advanceTimersByTime(10000);
+    });
+    fireEvent.click(screen.getByRole('button', { name: /next set/i }));
+    expect(screen.getByText('Set 2 of 20')).toBeInTheDocument();
+
+    // Simulate page reload on /workout
+    unmount();
+    render(<App />);
+
+    expect(screen.getByText('Set 2 of 20')).toBeInTheDocument();
+    expect(screen.getByText('Complete set before timer ends')).toBeInTheDocument();
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:15');
+  });
 });

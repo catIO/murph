@@ -14,6 +14,174 @@ import {
 } from '../utils/sound';
 
 const SETTINGS_STORAGE_KEY = 'murph_timer_settings_v3';
+const WORKOUT_STATE_STORAGE_KEY = 'murph_workout_state_v1';
+
+interface PersistedWorkoutState {
+  setsActive: boolean;
+  currentRound: number;
+  setsPaused: boolean;
+  setRemainingMs: number;
+  setsElapsedMs: number;
+  resetsCount: number;
+  setEndTimeMs: number | null;
+  setsStartTimeMs: number | null;
+  setsResult: SetsSegmentState;
+  run1: RunSegmentState;
+  run2: RunSegmentState;
+  run1StartMs: number | null;
+  run2StartMs: number | null;
+}
+
+interface InitialWorkoutState {
+  setsActive: boolean;
+  currentRound: number;
+  setsPaused: boolean;
+  setRemainingMs: number;
+  setsElapsedMs: number;
+  resetsCount: number;
+  setEndTimeMs: number | null;
+  setsStartTimeMs: number | null;
+  setsResult: SetsSegmentState;
+  run1: RunSegmentState;
+  run2: RunSegmentState;
+  run1StartMs: number | null;
+  run2StartMs: number | null;
+}
+
+function getDefaultWorkoutState(settings: WorkoutSettings): InitialWorkoutState {
+  return {
+    setsActive: false,
+    currentRound: 1,
+    setsPaused: false,
+    setRemainingMs: settings.setSeconds * 1000,
+    setsElapsedMs: 0,
+    resetsCount: 0,
+    setEndTimeMs: null,
+    setsStartTimeMs: null,
+    setsResult: { status: 'idle', durationMs: 0, resetsCount: 0 },
+    run1: { status: 'idle', elapsedMs: 0 },
+    run2: { status: 'idle', elapsedMs: 0 },
+    run1StartMs: null,
+    run2StartMs: null,
+  };
+}
+
+function loadWorkoutState(settings: WorkoutSettings): InitialWorkoutState {
+  const fallback = getDefaultWorkoutState(settings);
+  try {
+    const raw = localStorage.getItem(WORKOUT_STATE_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<PersistedWorkoutState>;
+    const now = Date.now();
+    const setDurationMs = settings.setSeconds * 1000;
+
+    let setsActive = Boolean(parsed.setsActive);
+    let currentRound = clampInt(parsed.currentRound, 1, settings.totalRounds, 1);
+    let setsPaused = Boolean(parsed.setsPaused);
+    let setRemainingMs =
+      typeof parsed.setRemainingMs === 'number' && Number.isFinite(parsed.setRemainingMs)
+        ? Math.max(0, parsed.setRemainingMs)
+        : setDurationMs;
+    let setsElapsedMs =
+      typeof parsed.setsElapsedMs === 'number' && Number.isFinite(parsed.setsElapsedMs)
+        ? Math.max(0, parsed.setsElapsedMs)
+        : 0;
+    const resetsCount = clampInt(parsed.resetsCount, 0, 10000, 0);
+    let setEndTimeMs =
+      typeof parsed.setEndTimeMs === 'number' && Number.isFinite(parsed.setEndTimeMs)
+        ? parsed.setEndTimeMs
+        : null;
+    const setsStartTimeMs =
+      typeof parsed.setsStartTimeMs === 'number' && Number.isFinite(parsed.setsStartTimeMs)
+        ? parsed.setsStartTimeMs
+        : null;
+
+    let setsResult: SetsSegmentState =
+      parsed.setsResult &&
+      (parsed.setsResult.status === 'idle' || parsed.setsResult.status === 'done')
+        ? {
+            status: parsed.setsResult.status,
+            durationMs: Math.max(0, Number(parsed.setsResult.durationMs) || 0),
+            resetsCount: clampInt(parsed.setsResult.resetsCount, 0, 10000, 0),
+          }
+        : fallback.setsResult;
+
+    if (setsActive) {
+      if (!setsPaused && setEndTimeMs !== null) {
+        if (setEndTimeMs > now) {
+          setRemainingMs = setEndTimeMs - now;
+          if (setsStartTimeMs !== null) {
+            setsElapsedMs = Math.max(0, now - setsStartTimeMs);
+          }
+        } else {
+          const overdueMs = now - setEndTimeMs;
+          const extraRounds = 1 + Math.floor(overdueMs / setDurationMs);
+          const nextRound = currentRound + extraRounds;
+          if (nextRound > settings.totalRounds) {
+            const finishMs = setEndTimeMs + (settings.totalRounds - currentRound) * setDurationMs;
+            setsActive = false;
+            setsPaused = false;
+            setEndTimeMs = null;
+            setsResult = {
+              status: 'done',
+              durationMs: setsStartTimeMs !== null ? Math.max(0, finishMs - setsStartTimeMs) : setsElapsedMs,
+              resetsCount,
+            };
+          } else {
+            currentRound = nextRound;
+            setEndTimeMs = setEndTimeMs + extraRounds * setDurationMs;
+            setRemainingMs = Math.max(0, setEndTimeMs - now);
+            if (setsStartTimeMs !== null) {
+              setsElapsedMs = Math.max(0, now - setsStartTimeMs);
+            }
+          }
+        }
+      }
+    }
+
+    const parseRun = (
+      run: Partial<RunSegmentState> | undefined,
+      startMs: unknown
+    ): { state: RunSegmentState; startMs: number | null } => {
+      const validStart =
+        typeof startMs === 'number' && Number.isFinite(startMs) ? startMs : null;
+      if (run?.status === 'running' && validStart !== null) {
+        return {
+          state: { status: 'running', elapsedMs: Math.max(0, now - validStart) },
+          startMs: validStart,
+        };
+      }
+      if (run?.status === 'done') {
+        return {
+          state: { status: 'done', elapsedMs: Math.max(0, Number(run.elapsedMs) || 0) },
+          startMs: null,
+        };
+      }
+      return { state: { status: 'idle', elapsedMs: 0 }, startMs: null };
+    };
+
+    const parsedRun1 = parseRun(parsed.run1, parsed.run1StartMs);
+    const parsedRun2 = parseRun(parsed.run2, parsed.run2StartMs);
+
+    return {
+      setsActive,
+      currentRound,
+      setsPaused,
+      setRemainingMs,
+      setsElapsedMs,
+      resetsCount,
+      setEndTimeMs,
+      setsStartTimeMs,
+      setsResult,
+      run1: parsedRun1.state,
+      run2: parsedRun2.state,
+      run1StartMs: parsedRun1.startMs,
+      run2StartMs: parsedRun2.startMs,
+    };
+  } catch {
+    return fallback;
+  }
+}
 
 function clampInt(value: unknown, min: number, max: number, fallback: number): number {
   if (typeof value !== 'number' || !Number.isFinite(value)) return fallback;
@@ -41,30 +209,30 @@ function loadSettings(): WorkoutSettings {
 
 export function useMurphWorkout() {
   const [settings, setSettings] = useState<WorkoutSettings>(loadSettings);
-  const [setsActive, setSetsActive] = useState(false);
+  const initialStateRef = useRef<InitialWorkoutState | null>(null);
+  if (initialStateRef.current === null) {
+    initialStateRef.current = loadWorkoutState(settings);
+  }
+  const initial = initialStateRef.current;
 
-  const [run1, setRun1] = useState<RunSegmentState>({ status: 'idle', elapsedMs: 0 });
-  const [run2, setRun2] = useState<RunSegmentState>({ status: 'idle', elapsedMs: 0 });
-  const [setsResult, setSetsResult] = useState<SetsSegmentState>({
-    status: 'idle',
-    durationMs: 0,
-    resetsCount: 0,
-  });
+  const [setsActive, setSetsActive] = useState(initial.setsActive);
 
-  const run1StartRef = useRef<number | null>(null);
-  const run2StartRef = useRef<number | null>(null);
+  const [run1, setRun1] = useState<RunSegmentState>(initial.run1);
+  const [run2, setRun2] = useState<RunSegmentState>(initial.run2);
+  const [setsResult, setSetsResult] = useState<SetsSegmentState>(initial.setsResult);
+
+  const run1StartRef = useRef<number | null>(initial.run1StartMs);
+  const run2StartRef = useRef<number | null>(initial.run2StartMs);
 
   // Active sets state (one combined timer per round/set)
-  const [currentRound, setCurrentRound] = useState(1);
-  const [setRemainingMs, setSetRemainingMs] = useState(
-    DEFAULT_SETTINGS.setSeconds * 1000
-  );
-  const [setsElapsedMs, setSetsElapsedMs] = useState(0);
-  const [setsPaused, setSetsPaused] = useState(false);
-  const [resetsCount, setResetsCount] = useState(0);
+  const [currentRound, setCurrentRound] = useState(initial.currentRound);
+  const [setRemainingMs, setSetRemainingMs] = useState(initial.setRemainingMs);
+  const [setsElapsedMs, setSetsElapsedMs] = useState(initial.setsElapsedMs);
+  const [setsPaused, setSetsPaused] = useState(initial.setsPaused);
+  const [resetsCount, setResetsCount] = useState(initial.resetsCount);
 
-  const setEndTimeRef = useRef<number | null>(null);
-  const setsStartTimeRef = useRef<number | null>(null);
+  const setEndTimeRef = useRef<number | null>(initial.setEndTimeMs);
+  const setsStartTimeRef = useRef<number | null>(initial.setsStartTimeMs);
   const lastCountdownSecondRef = useRef<number | null>(null);
   const currentRoundRef = useRef(currentRound);
   const settingsRef = useRef(settings);
@@ -84,6 +252,37 @@ export function useMurphWorkout() {
       // Ignore storage errors
     }
   }, [settings]);
+
+  useEffect(() => {
+    try {
+      const payload: PersistedWorkoutState = {
+        setsActive,
+        currentRound,
+        setsPaused,
+        setRemainingMs,
+        setsElapsedMs,
+        resetsCount,
+        setEndTimeMs: setEndTimeRef.current,
+        setsStartTimeMs: setsStartTimeRef.current,
+        setsResult,
+        run1,
+        run2,
+        run1StartMs: run1StartRef.current,
+        run2StartMs: run2StartRef.current,
+      };
+      localStorage.setItem(WORKOUT_STATE_STORAGE_KEY, JSON.stringify(payload));
+    } catch {
+      // Ignore storage errors
+    }
+  }, [
+    setsActive,
+    currentRound,
+    setsPaused,
+    resetsCount,
+    setsResult,
+    run1.status,
+    run2.status,
+  ]);
 
   const updateSettings = useCallback((patch: Partial<WorkoutSettings>) => {
     setSettings((prev) => ({
