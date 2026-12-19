@@ -32,7 +32,7 @@ describe('Murph PWA App', () => {
     expect(within(run1Section).getByRole('button', { name: /start run/i })).toBeInTheDocument();
     expect(within(setsSection).getByRole('button', { name: /start workout/i })).toBeInTheDocument();
     expect(within(run2Section).getByRole('button', { name: /start run/i })).toBeInTheDocument();
-    expect(within(setsSection).getByText(/20 rounds • 01:40 \/ set/i)).toBeInTheDocument();
+    expect(within(setsSection).getByText(/20 rounds • 01:15 \/ set/i)).toBeInTheDocument();
 
     // Open Settings -> single Time per Set setting & Rounds
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
@@ -116,13 +116,13 @@ describe('Murph PWA App', () => {
     expect(window.location.pathname).toBe('/workout');
     expect(screen.getByText('Set 1 of 20')).toBeInTheDocument();
     expect(screen.getByText('Ready to start')).toBeInTheDocument();
-    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:40');
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:15');
 
     // Timer does not count down until Start Workout is clicked
     act(() => {
       vi.advanceTimersByTime(5000);
     });
-    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:40');
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:15');
 
     // Back returns to '/' when opened from home
     fireEvent.click(screen.getByRole('button', { name: 'Back' }));
@@ -146,7 +146,7 @@ describe('Murph PWA App', () => {
     act(() => {
       vi.advanceTimersByTime(5000);
     });
-    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:35');
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:10');
 
     // Clicking the Murph logo returns home without resetting workout total
     fireEvent.click(screen.getByRole('button', { name: 'Go to home' }));
@@ -159,7 +159,7 @@ describe('Murph PWA App', () => {
     expect(window.location.pathname).toBe('/workout');
     expect(screen.getByText(/Total:/)).toBeInTheDocument();
     expect(screen.getByText('00:05')).toBeInTheDocument();
-    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:35');
+    expect(screen.getByLabelText('Set time remaining')).toHaveTextContent('01:10');
   });
 
   it('plays countdown click sounds during the last 5 seconds of a set when sound is enabled', () => {
@@ -195,10 +195,10 @@ describe('Murph PWA App', () => {
   it('adjusts and persists sound volume from the toolbar volume button and shows total workout time in settings', () => {
     render(<App />);
 
-    // Open Settings -> shows Total Workout Time (20 rounds * 100s = 33:20) and no volume slider
+    // Open Settings -> shows Total Workout Time (20 rounds * 75s = 25:00) and no volume slider
     fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
-    expect(screen.getByLabelText('Total workout time')).toHaveTextContent('33:20');
-    expect(screen.getByText('20 rounds × 01:40')).toBeInTheDocument();
+    expect(screen.getByLabelText('Total workout time')).toHaveTextContent('25:00');
+    expect(screen.getByText('20 rounds × 01:15')).toBeInTheDocument();
     expect(screen.queryByLabelText('Sound volume')).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByLabelText('Set seconds'), { target: { value: '30' } });
