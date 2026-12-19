@@ -43,11 +43,6 @@ export function SetsView({
   const pushupReps = getRepsPerRound('pushup', settings.totalRounds);
   const squatReps = getRepsPerRound('squat', settings.totalRounds);
 
-  const nextLabel =
-    currentRound < settings.totalRounds
-      ? `Set ${currentRound + 1} (${formatDuration(totalSetMs, 'stopwatch')})`
-      : 'Done (Return to Home)';
-
   return (
     <>
       {!started && showBack && (
@@ -99,11 +94,10 @@ export function SetsView({
       </section>
 
       <div className="next-up-banner">
-        <span>Up next: <strong>{nextLabel}</strong></span>
         <span>
           Total: <strong>{formatDuration(workoutElapsedMs, 'stopwatch')}</strong>
-          {resetsCount > 0 ? ` • Resets: ${resetsCount}` : ''}
         </span>
+        {resetsCount > 0 && <span>Resets: {resetsCount}</span>}
       </div>
 
       <div className="action-stack">
