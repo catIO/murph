@@ -209,11 +209,7 @@ function loadSettings(): WorkoutSettings {
 
 export function useMurphWorkout() {
   const [settings, setSettings] = useState<WorkoutSettings>(loadSettings);
-  const initialStateRef = useRef<InitialWorkoutState | null>(null);
-  if (initialStateRef.current === null) {
-    initialStateRef.current = loadWorkoutState(settings);
-  }
-  const initial = initialStateRef.current;
+  const [initial] = useState<InitialWorkoutState>(() => loadWorkoutState(settings));
 
   const [setsActive, setSetsActive] = useState(initial.setsActive);
 
@@ -237,12 +233,20 @@ export function useMurphWorkout() {
   const currentRoundRef = useRef(currentRound);
   const settingsRef = useRef(settings);
   const resetsCountRef = useRef(resetsCount);
+  const setRemainingMsRef = useRef(setRemainingMs);
+  const setsElapsedMsRef = useRef(setsElapsedMs);
+  const run1Ref = useRef(run1);
+  const run2Ref = useRef(run2);
 
   useEffect(() => {
     currentRoundRef.current = currentRound;
     settingsRef.current = settings;
     resetsCountRef.current = resetsCount;
-  }, [currentRound, settings, resetsCount]);
+    setRemainingMsRef.current = setRemainingMs;
+    setsElapsedMsRef.current = setsElapsedMs;
+    run1Ref.current = run1;
+    run2Ref.current = run2;
+  }, [currentRound, settings, resetsCount, setRemainingMs, setsElapsedMs, run1, run2]);
 
   useEffect(() => {
     setSoundVolume(settings.soundVolume);
@@ -259,14 +263,14 @@ export function useMurphWorkout() {
         setsActive,
         currentRound,
         setsPaused,
-        setRemainingMs,
-        setsElapsedMs,
+        setRemainingMs: setRemainingMsRef.current,
+        setsElapsedMs: setsElapsedMsRef.current,
         resetsCount,
         setEndTimeMs: setEndTimeRef.current,
         setsStartTimeMs: setsStartTimeRef.current,
         setsResult,
-        run1,
-        run2,
+        run1: run1Ref.current,
+        run2: run2Ref.current,
         run1StartMs: run1StartRef.current,
         run2StartMs: run2StartRef.current,
       };
